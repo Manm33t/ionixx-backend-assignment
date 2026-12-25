@@ -1,0 +1,79 @@
+# Portfolio order splitter
+
+Turn a USD amount and a weighted stock portfolio into BUY or SELL instructions. Each result includes dollar targets, fractional shares, the remaining balance and a UTC execution time. The API records instructions without placing trades.
+
+## Run the assessment
+
+Use Node.js 24 and npm. The standalone server runs on loopback with in-memory history. **Stopping the process clears orders and idempotency keys.** No Docker, database, secrets or environment file is required.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Leave DATABASE_URL unset and use the default development environment. If Docker is using port 3000, stop that stack or run `PORT=3100 npm start` and adjust the URLs below. Open [Swagger UI](http://127.0.0.1:3000/docs/) or [OpenAPI JSON](http://127.0.0.1:3000/openapi.json).
+
+### Split $100
+
+```sh
+BASE=http://127.0.0.1:3000/api/v1
+curl -i "$BASE/orders" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: example-buy' \
+  -d '{"userId":"u1","side":"BUY","amount":"100.00","portfolio":[{"symbol":"AAPL","weightPercent":"60"},{"symbol":"TSLA","weightPercent":"40"}]}'
+```
+
+Expect **201 Created**. The default price is $100 per share.
+
+| Symbol | Weight | Target | Quantity | Value |
+|---|---:|---:|---:|---:|
+| AAPL | 60% | $60.00 | 0.600 | $60.00 |
+| TSLA | 40% | $40.00 | 0.400 | $40.00 |
+
+The balance is $0.00. Each snapshot contains id, userId, side, amount, createdAt, executeAt, quantityPrecision, lines and unallocatedAmount. The server logs method, route, status, requestId and durationMs as JSON.
+
+### Sell with a custom price and read history
+
+```sh
+curl -i "$BASE/orders" -H 'Content-Type: application/json' \
+  -d '{"userId":"u1","side":"SELL","amount":"10.00","portfolio":[{"symbol":"AAPL","weightPercent":"100","price":"30"}]}'
+curl -i "$BASE/orders?userId=u1&limit=20&offset=0"
+```
+
+At three decimal places the SELL quantity is 0.333, worth $9.99 with $0.01 unallocated. History returns a newest-first array. Restart the server and repeat the GET to see an empty array.
+
+## Contract and assumptions
+
+- Send a nonempty userId, BUY or SELL, positive decimal strings and 1–500 unique symbols. Symbols are case insensitive. Amount allows two fractional digits, weights and prices eight. A supplied price overrides the default for that line. Weights must total exactly 100%.
+- Allocate whole cents by largest remainder with input order breaking ties. Round share quantities down for both sides. Retain sub-cent values for reconciliation. Skip zero-quantity lines and reject a split if every line is skipped. SELL is a proceeds cap. Holdings are outside this API.
+- Set `QUANTITY_PRECISION=7 npm start` to change precision. The allowed range is 0–12 and the default is 3.
+- Weekdays are open all day UTC except [configured holidays](config/holidays.csv). A closed day rolls forward to midnight on the next open weekday. Standalone reads the CSV per order. Proposed dates do not confirm a fill.
+- Retry a POST with the same optional Idempotency-Key, customer and parsed payload to retrieve the original 201 snapshot. Changing decimal formatting or position order changes the payload. Omit the key or use a new key for a separate order. History defaults to 20 rows with a maximum of 100 per page.
+- Errors include code and message, with details for invalid fields. Malformed input returns 400, changed retries 409, oversized bodies 413, unsupported media 415, invalid allocations 422 and rate limits 429. For example, weights totaling 90 return INVALID_WEIGHTS.
+
+## Verify
+
+| Command | What it checks |
+|---|---|
+| `npm run verify` | Types, lint, build, two real process starts, tests and coverage |
+| `npm test` | Vitest unit and HTTP integration tests |
+| `npm run coverage` | V8 reports in coverage/index.html and coverage/lcov.info |
+| `npm run benchmark` | Local HTTP latency and throughput for 2, 50 and 500 symbols |
+
+For the full suite, set TEST_DATABASE_URL to a disposable PostgreSQL database with schema creation privileges. Without it, five database tests are skipped. [CI](.github/workflows/ci.yml) supplies PostgreSQL 18. Allocation and scheduling require 100% coverage. The full suite requires 90% lines, statements and functions and 80% branches.
+
+Import the [Postman collection](postman/portfolio.postman_collection.json) and [environment](postman/portfolio.postman_environment.json). Choose the local environment and run the **Standalone** folder in order. The two Docker folders use local secret variables. Never export populated credentials.
+
+## Optional PostgreSQL deployment
+
+This separate profile persists data across restarts. Follow [database setup](DATABASE.md) and [authentication](AUTHENTICATION.md). Docker runs a non-root API with OAuth client credentials for partners and administrator login. Orders and retry keys are scoped to the authenticated partner and customer. Read the full contract at `GET /openapi.json` with an orders:read JWT. Swagger UI is enabled only for the standalone profile.
+
+### Holiday administration
+
+Use a bearer JWT for `GET /api/v1/holidays` and `GET /api/v1/holidays/{date}`. Administrators can POST a date and name, PATCH either field or DELETE the dated resource. The API updates PostgreSQL and publishes a local CSV snapshot. See [calendar synchronization](DATABASE.md) for persistence and recovery.
+
+## Implementation
+
+Express handles routing, Zod validates contracts, Winston logs timings and csv-parse reads the calendar. Helmet, cors, compression and express-rate-limit handle HTTP policy. swagger-ui-express serves interactive documentation. The pg driver, jose and Argon2 support the optional database profile. Development uses TypeScript, ESLint, Prettier, Vitest, Supertest, V8 coverage and Swagger Parser. [package.json](package.json) lists versions.
+
+[Assessment answers](ANSWERS.md) · [Architecture, ER diagram and complexity](docs/ARCHITECTURE.md) · [Benchmark results](docs/PERFORMANCE.md) · [Configuration template](.env.example)
