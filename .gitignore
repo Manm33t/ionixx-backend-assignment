@@ -1,0 +1,36 @@
+# Dependencies, generated code and test output
+node_modules/
+dist/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+.eslintcache
+*.log
+*.tmp
+*.tgz
+*.zip
+
+# Local configuration, credentials and database files
+.env
+.env.*
+!.env.example
+.envrc
+.local-db/
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.sql.gz
+
+# Editors and operating system
+.DS_Store
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+
+# Confidential brief and local planning notes
+*.pdf
+/IMPLEMENTATION_PLAN.md
+/OPEN_QUESTIONS.md
