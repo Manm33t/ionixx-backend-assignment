@@ -60,7 +60,7 @@ At three decimal places the SELL quantity is 0.333, worth $9.99 with $0.01 unall
 | `npm run coverage` | V8 reports in coverage/index.html and coverage/lcov.info |
 | `npm run benchmark` | Local HTTP latency and throughput for 2, 50 and 500 symbols |
 
-For the full suite, set TEST_DATABASE_URL to a disposable PostgreSQL database with schema creation privileges. Without it, five database tests are skipped. [CI](.github/workflows/ci.yml) supplies PostgreSQL 18. Allocation and scheduling require 100% coverage. The full suite requires 90% lines, statements and functions and 80% branches.
+For the full suite, set TEST_DATABASE_URL to a disposable PostgreSQL database with schema creation privileges. Without it, five database tests are skipped. [CI](.github/workflows/ci.yml) supplies PostgreSQL 18. Allocation and scheduling require 100% coverage. CI runs the build, type checks and lint separately, then executes the tests once with coverage. The build fails if any overall metric (lines, statements, functions or branches) falls below 85%. This gate also applies locally when TEST_DATABASE_URL is set. The standalone restart check remains available through `npm run test:restart` and `npm run verify`.
 
 Import the [Postman collection](postman/portfolio.postman_collection.json) and [environment](postman/portfolio.postman_environment.json). Choose the local environment and run the **Standalone** folder in order. The two Docker folders use local secret variables. Never export populated credentials.
 
