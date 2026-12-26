@@ -41,3 +41,14 @@ jobs:
         with:
           name: coverage
           path: coverage/
+
+  docker-build:
+    name: Build production Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build final image
+        run: docker build --tag portfolio-api:ci .
+      - name: Check compiled entry point and runtime dependencies
+        run: docker run --rm --network none portfolio-api:ci node --input-type=module -e "import './dist/app.js'; import './dist/dependencies.js'; import { access } from 'node:fs/promises'; await access('dist/server.js');"

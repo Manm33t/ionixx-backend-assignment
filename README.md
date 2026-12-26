@@ -53,6 +53,10 @@ At three decimal places the SELL quantity is 0.333, worth $9.99 with $0.01 unall
 
 ## Verify
 
+With Docker running, use `npm ci` followed by `npm run verify:docker` to build the production image and run the complete suite. This starts a disposable PostgreSQL container on a temporary loopback port and stops it after verification. The tests run on the host. No application credentials or running Compose stack are needed.
+
+GitHub Actions also builds the final image in a separate job and checks the compiled entry point and runtime imports. A Docker build failure fails the workflow independently of test coverage.
+
 | Command | What it checks |
 |---|---|
 | `npm run verify` | Types, lint, build, two real process starts, tests and coverage |

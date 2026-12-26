@@ -20,7 +20,8 @@
     "coverage": "vitest run --coverage",
     "test:restart": "npm run build && node scripts/restart.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs",
-    "verify": "npm run check && npm run lint && npm run test:restart && npm run coverage"
+    "verify": "npm run check && npm run lint && npm run test:restart && npm run coverage",
+    "verify:docker": "node scripts/verify-docker.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
