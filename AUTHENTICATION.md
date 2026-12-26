@@ -1,6 +1,6 @@
 # Authentication and permissions
 
-The Docker API uses PostgreSQL and listens at http://127.0.0.1:3000/api/v1. Use HTTPS outside local development. The standalone assessment on loopback has no identity endpoints and must never be exposed as a production service.
+The Docker API uses PostgreSQL and listens at http://127.0.0.1:3000/api/v1. Use HTTPS outside local development.
 
 ## Local credentials
 

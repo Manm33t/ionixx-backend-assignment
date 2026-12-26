@@ -5,26 +5,25 @@ The assessment API creates a snapshot of proposed instructions. A successful res
 ```mermaid
 flowchart TD
     Client --> HTTP["Express · request ID, timing, security and limits"]
-    HTTP --> Routes["Routes · authentication in database mode"]
+    HTTP --> Routes["Routes · authentication and permissions"]
     Routes --> Controller["Controller · Zod parsing"]
     Controller --> Service["OrderService · replay check, split and save"]
     Service --> Math["Allocation · integer arithmetic"]
     Service --> Calendar["UTC scheduler"]
-    Calendar --> CSV["Standalone CSV"]
     Calendar --> Table["PostgreSQL holidays"]
     Service --> Contract["Reader and Writer contracts"]
-    Contract --> Memory["Standalone memory"]
+    Contract --> Memory["In-memory orders by default"]
     Contract --> PG["PostgreSQL transactions"]
     PG --> Snapshot["Orders and lines"]
     Routes --> Admin["Holiday controller and service"]
     Admin --> Table
     Admin --> Export["Publish CSV after commit"]
-    Export --> CSV
+    Export --> CSV["Holiday snapshot"]
 ```
 
 ## Following a request
 
-1. [The server](../src/server.ts) validates configuration and [assembles dependencies](../src/dependencies.ts). No database URL means the local assessment profile. Production requires a database. Each in-memory application gets a fresh repository.
+1. [The server](../src/server.ts) validates configuration and [assembles dependencies](../src/dependencies.ts). Each application starts with a fresh in-memory order repository unless PERSIST_ORDERS=true selects PostgreSQL. Identity and holidays always use PostgreSQL.
 2. [Routes](../src/routes/order.routes.ts) bind controller methods. The [controller](../src/controllers/order.controller.ts) validates the request. PostgreSQL partner identity comes from the verified token. Partners supply their own customer identifiers.
 3. [OrderService](../src/services/order.service.ts) checks the optional retry key before consulting the clock or pricing policy. It passes a single timestamp to the scheduler. Identical retries preserve the original prices, quantities and scheduled date. Two requests without a common key are independent investments.
 4. [Allocation](../src/domain/allocation.ts) and [scheduling](../src/domain/calendar.ts) have no dependency on HTTP or SQL. The [repository interfaces](../src/services/order.repository.ts) isolate persistence. Tests exercise both implementations. ESLint restricts imports across these boundaries.
@@ -42,9 +41,9 @@ Two invariants hold for every successful split. The targets sum to the submitted
 |---|---|---|
 | Split n stocks | O(n log n) for the remainder sort | O(n) |
 | Standalone calendar with h rows and d closed days | O(h + d) including CSV parsing | O(h) |
-| History page containing k orders with m total lines in memory | O(k + m) | O(k + m) for cloned snapshots |
+| Partner history page containing k orders with m total lines in memory | O(k + m) | O(k + m) for cloned snapshots |
 
-The bounds assume the enforced decimal digit limits. The in-memory store has no eviction during a run. Its total storage grows with submitted orders. PostgreSQL history uses a partner, user and descending sequence index. Deep offsets can still be costly.
+The bounds assume the enforced decimal digit limits. Administrator queries scan the in-memory history newest first and can inspect every order. The in-memory store has no eviction during a run. Its total storage grows with submitted orders. PostgreSQL history uses a partner, user and descending sequence index. Deep offsets can still be costly.
 
 ## PostgreSQL extension
 

@@ -6,7 +6,7 @@ I started with two checks that a partner can perform independently. The line tar
 
 The [splitter](src/domain/allocation.ts) is a pure calculation. [OrderService](src/services/order.service.ts) takes pricing, time, scheduling and storage dependencies. This lets tests set a Saturday clock or change precision without starting a server. Express validates the HTTP input and maps errors. The [architecture guide](docs/ARCHITECTURE.md) shows the call path, database model and complexity.
 
-I kept the assessment runnable with Node alone. Its order records and retry keys belong to one application instance. PostgreSQL, durable history and authenticated partner access are a separate deployment profile. The same domain code serves both.
+By default, orders and retry keys live in one API process and disappear on restart. Setting `PERSIST_ORDERS=true` selects the PostgreSQL order repository. Authentication and holidays use PostgreSQL in both modes.
 
 ## What assumptions did I make?
 
@@ -26,7 +26,7 @@ I kept the assessment runnable with Node alone. Its order records and retry keys
 
 ## What would change in a full production system?
 
-The standalone service binds to loopback. Its customer ID is a filter and its memory usage grows with history. The optional database profile demonstrates tenant isolation, role checks, credential rotation, transactional writes and recovery from contention. It is still a proposal service.
+The default in-memory store grows with history. For multiple API replicas I would enable PostgreSQL order persistence to share retry keys and history. Both modes enforce partner isolation and role checks. It is still a proposal service.
 
 Before public launch I would require TLS, managed signing keys, administrator MFA, shared rate limits, centralized audit retention, recovery drills and alerts for latency, errors and lock waits. I would require an idempotency key for any endpoint that actually places trades. For a multi-host deployment I would publish calendar snapshots to shared storage such as S3 and use a durable retry job for publication failures. Execution would also require a verified trading calendar, quote freshness checks, holdings reservations, broker confirmations and reconciliation.
 
