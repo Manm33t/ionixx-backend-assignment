@@ -24,25 +24,31 @@ SELECT * FROM order_lines ORDER BY order_id, position LIMIT 20;
 
 Manage closures through the [authenticated holiday API](README.md#holiday-administration) so the CSV stays synchronized. Direct SQL changes bypass file updates. Restart the API after such maintenance to regenerate the snapshot. Existing orders and retries retain their original execution times.
 
-## Fresh deployment
+## Local setup
+
+Use `npm run setup` from a fresh checkout. The database imports [config/holidays.csv](config/holidays.csv) once via [006_calendar.sql](db/006_calendar.sql) on first volume initialization. The supplied calendar has only the header by design. Weekends are closed automatically. Add known closures as ISO date and name rows before the first run or use the administrator API afterward. The API regenerates the CSV from the table on startup. Editing the file after initialization cannot override database rows.
+
+The host ports default to `DB_HOST_PORT=5433` and `API_HOST_PORT=3000` on loopback. The API connects to `db:5432` internally. In memory mode the order queries above show only previously persisted rows. Use the authenticated history endpoint to inspect current orders.
+
+## Manual deployment
 
 For a local container stack, create an ignored .env file with independent random URL-safe credentials, for example using the following commands in a fresh checkout.
 
 ```sh
 umask 077
 printf 'POSTGRES_PASSWORD=%s\nAPP_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
-docker compose up --build -d
+docker compose up --build --wait
 docker compose exec db psql -U postgres -d portfolio -c '\dt'
 ```
 
-Compose initializes all five SQL files on an empty volume only. Apply future migrations separately to existing databases. Compose binds PostgreSQL to 127.0.0.1:5433 and the API to 127.0.0.1:3000. Only PERSIST_ORDERS=true writes orders and order lines to these tables. The default is false. To use managed PostgreSQL, provision an empty database, run all five SQL files in order with psql and ON_ERROR_STOP enabled, and supply APP_PASSWORD to the second script. Use a migration role permitted to create the application role or provision equivalent grants separately.
+Compose initializes all six SQL files on an empty volume only. Apply future migrations separately to existing databases. Only PERSIST_ORDERS=true writes orders and order lines to these tables. The default is false. To use managed PostgreSQL, provision an empty database, run SQL files 001 through 005 in order with psql and ON_ERROR_STOP enabled, and supply APP_PASSWORD to the second script. Import the calendar separately with psql using a local CSV path. Use a migration role permitted to create the application role or provision equivalent grants separately.
 
 The container requires NODE_ENV=production (set by the image), DATABASE_URL and JWT_SIGNING_KEY. See [administrator provisioning](AUTHENTICATION.md#provision-a-fresh-installation). Swagger UI is disabled unless ENABLE_SWAGGER=true. Probe /health/live and /health/ready. Run PostgreSQL tests by setting TEST_DATABASE_URL to a disposable database with schema creation privileges before npm test. Tests create and remove their own schema.
 
 Before external exposure, configure TLS at ingress and for remote database connections, rate limits, managed secret rotation, centralized monitoring, backup and restore tests, and review the account authorization model. The service calculates instructions only.
 
 
-For existing installations, apply [the holiday grants](db/003_holiday_admin.sql) once as the database owner. Apply 004_identity.sql and 005_identity_permissions.sql in order. Migration 004 requires an empty orders table. If orders exist, plan an explicit partner ownership backfill before enforcing the new constraint. Mount a writable directory at /app/config for the container user. Compose mounts ./config. Run only one database deployment against a given CSV path.
+For existing installations, apply [the holiday grants](db/003_holiday_admin.sql) once as the database owner. Apply 004_identity.sql and 005_identity_permissions.sql in order. Migration 004 requires an empty orders table. If orders exist, plan an explicit partner ownership backfill before enforcing the new constraint. Mount a writable directory at /app/config for the container user. Compose mounts ./config. For manual Linux installs, set API_USER in .env to the non-root directory owner UID and GID, for example `1001:1001`. Run only one database deployment against a given CSV path.
 
 ## Transaction contention and recovery
 

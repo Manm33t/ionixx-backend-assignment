@@ -4,7 +4,7 @@ The Docker API uses PostgreSQL and listens at http://127.0.0.1:3000/api/v1. Use 
 
 ## Local credentials
 
-On a new installation, [provision an administrator](#provision-a-fresh-installation) and register a partner. The examples read .env.admin and .env.partner. Both are ignored by Git. Use a secret manager for deployments. Keep client secrets on the partner's server. Never ship them to a browser or mobile app.
+For local development, `npm run setup` provisions both accounts. Run `npm run --silent token` to obtain a partner JWT. For manual deployment, [provision an administrator](#provision-a-fresh-installation) and register a partner. The examples read .env.admin and .env.partner. Both are ignored by Git. Use a secret manager for deployments. Keep client secrets on the partner's server. Never ship them to a browser or mobile app.
 
 The examples require Node.js 22.14+ and a running Docker API. The following shell commands capture access tokens without printing them.
 
@@ -28,6 +28,7 @@ Use HTTP Basic with client_id and client_secret. POST a form with grant_type=cli
 ### Administrator login
 
 ```sh
+BASE=http://127.0.0.1:3000/api/v1
 ADMIN_TOKEN=$(node --env-file=.env.admin --input-type=module -e '
 const r = await fetch("http://127.0.0.1:3000/api/v1/auth/login", {
   method: "POST", headers: {"Content-Type":"application/json"},

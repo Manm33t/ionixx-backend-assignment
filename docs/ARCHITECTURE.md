@@ -40,12 +40,12 @@ Two invariants hold for every successful split. The targets sum to the submitted
 | Operation | Time | Extra space |
 |---|---|---|
 | Split n stocks | O(n log n) for the remainder sort | O(n) |
-| Standalone calendar with h rows and d closed days | O(h + d) including CSV parsing | O(h) |
+| Scheduling after fetching h upcoming holidays with d consecutive closed days | O(h + d) in the service | O(h) |
 | Partner history page containing k orders with m total lines in memory | O(k + m) | O(k + m) for cloned snapshots |
 
 The bounds assume the enforced decimal digit limits. Administrator queries scan the in-memory history newest first and can inspect every order. The in-memory store has no eviction during a run. Its total storage grows with submitted orders. PostgreSQL history uses a partner, user and descending sequence index. Deep offsets can still be costly.
 
-## PostgreSQL extension
+## PostgreSQL schema
 
 ```mermaid
 erDiagram
