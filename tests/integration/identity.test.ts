@@ -11,9 +11,9 @@ import { createApp } from "../../src/app.js";
 import { passwordHash } from "../../src/services/identity.service.js";
 import { input } from "../fixtures/order.js";
 
-it.skipIf(!process.env.TEST_DATABASE_URL)(
-  "enforces partner isolation, grants, rotation, deactivation and session revocation",
-  async () => {
+it.skipIf(!process.env.TEST_DATABASE_URL).each([false, true])(
+  "enforces partner isolation, grants, rotation, deactivation and session revocation with persistOrders=%s",
+  async (persistOrders) => {
     const schema = "auth_" + randomUUID().replaceAll("-", "");
     const pool = new Pool({
       connectionString: process.env.TEST_DATABASE_URL,
@@ -33,14 +33,19 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
         await passwordHash(credentials.password),
       ]);
       const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      const options = await dependencies(
-        pool,
-        join(dir, "holidays.csv"),
-        logger,
-        transactionConfig({}),
-        randomBytes(32).toString("hex"),
-      );
-      const api = request(createApp({ logger, ...options }));
+      const signingKey = randomBytes(32).toString("hex");
+      const start = async () => {
+        const options = await dependencies(
+          pool,
+          join(dir, "holidays.csv"),
+          logger,
+          transactionConfig({}),
+          signingKey,
+          persistOrders,
+        );
+        return request(createApp({ logger, ...options }));
+      };
+      const api = await start();
       const base = "/api/v1",
         orders = base + "/orders",
         partners = base + "/partners",
@@ -152,6 +157,23 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
         .query({ partnerId: b.partner_id, userId: input.userId })
         .set("Authorization", partner)
         .expect(400);
+      expect(
+        (await pool.query("SELECT count(*)::int AS n FROM orders")).rows[0].n,
+      ).toBe(persistOrders ? 2 : 0);
+      const restarted = await start();
+      await restarted
+        .get(orders)
+        .query({ userId: input.userId })
+        .set("Authorization", partner)
+        .expect(200, persistOrders ? [first] : []);
+      const retry = await restarted
+        .post(orders)
+        .set("Authorization", partner)
+        .set("Idempotency-Key", "same")
+        .send(input)
+        .expect(201)
+        .expect("Idempotency-Replayed", String(persistOrders));
+      expect(retry.body.id === first.id).toBe(persistOrders);
       const rotated = (
         await api
           .post(partners + "/" + a.partner_id + "/rotate")

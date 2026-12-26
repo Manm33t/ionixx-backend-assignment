@@ -18,14 +18,17 @@ export class OrderController {
     })["Idempotency-Key"];
     const input = body.parse(req.body);
 
-    res
-      .status(201)
-      .json(await this.service.create(input, key, res.locals.principal?.id));
+    const { order, replayed } = await this.service.create(
+      input,
+      key,
+      res.locals.principal.id,
+    );
+    res.set("Idempotency-Replayed", String(replayed)).status(201).json(order);
   }
 
   async list(req: Request, res: Response): Promise<void> {
-    const principal: Principal | undefined = res.locals.principal;
-    if (principal?.role === "admin") {
+    const principal: Principal = res.locals.principal;
+    if (principal.role === "admin") {
       const data = adminQuery.parse(req.query);
       res.json(
         await this.service.list(
@@ -39,12 +42,10 @@ export class OrderController {
     }
     const { userId, limit, offset } = query.parse(req.query);
     res.json(
-      await this.service.list(
-        userId,
-        Number(limit),
-        Number(offset),
-        principal ? { role: "partner", partnerId: principal.id } : undefined,
-      ),
+      await this.service.list(userId, Number(limit), Number(offset), {
+        role: "partner",
+        partnerId: principal.id,
+      }),
     );
   }
 }

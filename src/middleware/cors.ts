@@ -11,7 +11,13 @@ export function browserAccess(origins: string[]): RequestHandler {
       "Idempotency-Key",
       "X-Request-ID",
     ],
-    exposedHeaders: ["X-Request-ID", "Location", "RateLimit", "Retry-After"],
+    exposedHeaders: [
+      "Idempotency-Replayed",
+      "X-Request-ID",
+      "Location",
+      "RateLimit",
+      "Retry-After",
+    ],
     maxAge: 600,
   });
   return (req, res, next) => {

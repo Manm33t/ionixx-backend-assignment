@@ -26,6 +26,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
     const api = request(
       createApp({
         logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
+        authenticate: () => undefined,
         holidayApi: {
           service: new HolidayService(repo),
           authenticate: (h) =>

@@ -6,6 +6,7 @@ import type {
   HistoryScope,
 } from "../services/order.repository.js";
 export class MemoryOrders implements Writer, Reader {
+  private readonly adminHistory: Array<Order & { partnerId: string }> = [];
   private users = new Map<
     string,
     { history: Order[]; keys: Map<string, Receipt> }
@@ -25,11 +26,30 @@ export class MemoryOrders implements Writer, Reader {
       keys: new Map<string, Receipt>(),
     };
     bucket.history.push(copy.order);
+    if (partner) this.adminHistory.push({ ...copy.order, partnerId: partner });
     if (key) bucket.keys.set(key, copy);
     this.users.set(user, bucket);
     return receipt;
   }
   list(user: string, limit: number, offset: number, scope?: HistoryScope) {
+    if (scope?.role === "admin") {
+      const page = [];
+      for (
+        let i = this.adminHistory.length - 1;
+        i >= 0 && page.length < limit;
+        i--
+      ) {
+        const order = this.adminHistory[i];
+        if (user && user !== order.userId) continue;
+        if (scope.partnerId && scope.partnerId !== order.partnerId) continue;
+        if (offset > 0) {
+          offset--;
+          continue;
+        }
+        page.push(order);
+      }
+      return structuredClone(page);
+    }
     const history =
       this.users.get(JSON.stringify([scope?.partnerId, user]))?.history ?? [];
     const end = Math.max(0, history.length - offset);

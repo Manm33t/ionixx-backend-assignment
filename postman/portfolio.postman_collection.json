@@ -1,205 +1,10 @@
 {
   "info": {
     "name": "Portfolio order splitter",
-    "description": "Run the Standalone folder in order against the in-memory API. The other folders require PostgreSQL and local credentials.",
+    "description": "Run Docker partner to obtain an access token before Partner orders.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
-    {
-      "name": "Standalone",
-      "item": [
-        {
-          "name": "Split $100 at default prices",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/orders",
-            "header": [
-              {
-                "key": "Idempotency-Key",
-                "value": "{{retryKey}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set(\"retryKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
-                  "const o = pm.response.json();",
-                  "pm.collectionVariables.set(\"orderId\", o.id);",
-                  "pm.test(\"60/40 split\", () => pm.expect(o.lines.map(l => l.targetAmount)).to.eql([\"60.00\",\"40.00\"]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Retry returns original order",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/orders",
-            "header": [
-              {
-                "key": "Idempotency-Key",
-                "value": "{{retryKey}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.test(\"Same ID\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"orderId\")));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Reject changed retry",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/orders",
-            "header": [
-              {
-                "key": "Idempotency-Key",
-                "value": "{{retryKey}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"SELL\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "SELL with partner price",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/orders",
-            "header": [
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"SELL\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\",\n      \"price\": \"80\"\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
-                  "pm.test(\"Override used\", () => pm.expect(pm.response.json().lines[1].price).to.eql(\"80.00\"));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Reject weights below 100 percent",
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/v1/orders",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Newest first",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/orders?userId=demo-101&limit=2&offset=0",
-            "header": []
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"Sale is first\", () => pm.expect(pm.response.json()[0].side).to.eql(\"SELL\"));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
     {
       "name": "Docker partner",
       "item": [
@@ -291,6 +96,226 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Partner orders",
+      "item": [
+        {
+          "name": "Split $100 at default prices",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"retryKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const o = pm.response.json();",
+                  "pm.collectionVariables.set(\"orderId\", o.id);",
+                  "pm.test(\"60/40 split\", () => pm.expect(o.lines.map(l => l.targetAmount)).to.eql([\"60.00\",\"40.00\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry returns original order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Same ID\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject changed retry",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"SELL\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SELL with partner price",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"SELL\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    },\n    {\n      \"symbol\": \"TSLA\",\n      \"weightPercent\": \"40\",\n      \"price\": \"80\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.test(\"Override used\", () => pm.expect(pm.response.json().lines[1].price).to.eql(\"80.00\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject weights below 100 percent",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"demo-101\",\n  \"side\": \"BUY\",\n  \"amount\": \"100.00\",\n  \"portfolio\": [\n    {\n      \"symbol\": \"AAPL\",\n      \"weightPercent\": \"60\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Newest first",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders?userId=demo-101&limit=2&offset=0",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Sale is first\", () => pm.expect(pm.response.json()[0].side).to.eql(\"SELL\"));"
                 ]
               }
             }

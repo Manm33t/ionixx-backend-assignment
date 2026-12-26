@@ -73,6 +73,13 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
       const results = await Promise.all(
         Array.from({ length: 8 }, () => post("same").send(data).expect(201)),
       );
+      expect(
+        results.map((r) => r.headers["idempotency-replayed"]).sort(),
+      ).toEqual(["false", ...Array(7).fill("true")]);
+      await post("same")
+        .send(data)
+        .expect(201)
+        .expect("Idempotency-Replayed", "true");
       for (const r of results) expect(r.body).toEqual(results[0].body);
       await post("same")
         .send({ ...data, side: "SELL" })

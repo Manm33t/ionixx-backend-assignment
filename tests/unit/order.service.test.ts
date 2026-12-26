@@ -13,8 +13,9 @@ it("replays a snapshot without consulting pricing or scheduling twice", async ()
     priceFor,
     execute,
   });
-  const order = await service.create(input, "key");
-  expect(await service.create(input, "key")).toEqual(order);
+  const { order, replayed } = await service.create(input, "key");
+  expect(replayed).toBe(false);
+  expect(await service.create(input, "key")).toEqual({ order, replayed: true });
   expect(execute).toHaveBeenCalledTimes(1);
   expect(priceFor).toHaveBeenCalledTimes(input.portfolio.length);
 });

@@ -26,7 +26,8 @@ export class OrderService {
     const { userId, side, amount } = input;
     const fingerprint = JSON.stringify(input);
     const prior = key && (await store.lookup(userId, key, partner));
-    if (prior) return this.resolveReceipt(prior, fingerprint);
+    if (prior)
+      return { order: this.resolveReceipt(prior, fingerprint), replayed: true };
     const now = clock();
     const result = split(input, precision, priceFor);
     const order = {
@@ -39,10 +40,12 @@ export class OrderService {
       quantityPrecision: precision,
       ...result,
     };
-    return this.resolveReceipt(
+    const saved = this.resolveReceipt(
       await store.save({ order, fingerprint }, key, partner),
       fingerprint,
     );
+    // A concurrent insert can win after the initial lookup.
+    return { order: saved, replayed: saved.id !== order.id };
   }
   private resolveReceipt(prior: Receipt, fingerprint: string) {
     if (prior.fingerprint !== fingerprint)

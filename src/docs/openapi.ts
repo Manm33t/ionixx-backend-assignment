@@ -58,46 +58,38 @@ const health = (description: string) => ({
     "text/plain": { schema: { type: "string" }, example: description },
   },
 });
-function contract(database: boolean) {
+function contract() {
   const parameters: object[] = Object.entries(query.shape).map(
     ([name, type]) => ({
       name,
       in: "query",
-      required: !database && name === "userId",
+      required: false,
       schema: schema(type),
       example: name === "userId" ? "u1" : undefined,
     }),
   );
-  if (database)
-    parameters.push({
-      name: "partnerId",
-      in: "query",
-      description: "Admin filter only",
-      schema: schema(z.uuid()),
-    });
-  const protectedErrors = database ? errors(401, 403, 503) : {};
+  parameters.push({
+    name: "partnerId",
+    in: "query",
+    description: "Admin filter only",
+    schema: schema(z.uuid()),
+  });
+  const protectedErrors = errors(401, 403, 503);
   return {
     openapi: "3.1.0",
     info: {
-      title: database
-        ? "Portfolio API — PostgreSQL"
-        : "Portfolio API — standalone",
+      title: "Portfolio API — PostgreSQL",
       version: "1.0.0",
-      description: database
-        ? "Partner client credentials and administrator sessions. Use bearer JWTs for protected operations."
-        : "In-memory history and retry keys clear on restart. No credentials required.",
+      description:
+        "Partner client credentials and administrator sessions. Use bearer JWTs for protected operations.",
     },
-    ...(database
-      ? {
-          components: {
-            securitySchemes: {
-              accessToken: bearer,
-              clientCredentials: { type: "http", scheme: "basic" },
-            },
-          },
-          security: secured,
-        }
-      : {}),
+    components: {
+      securitySchemes: {
+        accessToken: bearer,
+        clientCredentials: { type: "http", scheme: "basic" },
+      },
+    },
+    security: secured,
     paths: {
       [ordersPath]: {
         post: {
@@ -113,20 +105,28 @@ function contract(database: boolean) {
           ],
           requestBody: requestBody(body, input),
           responses: {
-            201: response(
-              "Saved instructions or original replay",
-              order,
-              example,
-            ),
+            201: {
+              ...response(
+                "Saved instructions or original replay",
+                order,
+                example,
+              ),
+              headers: {
+                "Idempotency-Replayed": {
+                  description:
+                    "True when returning a previously saved order, false for a new order.",
+                  schema: { type: "boolean" },
+                },
+              },
+            },
             ...errors(400, 409, 413, 415, 422),
             ...protectedErrors,
           },
         },
         get: {
           summary: "List order history, newest first",
-          description: database
-            ? "Partners must supply userId. Administrators may filter by partnerId and userId."
-            : "Supply userId. Offset starts at zero.",
+          description:
+            "Partners must supply userId. Administrators may filter by partnerId and userId.",
           parameters,
           responses: {
             200: response("Order snapshots", z.array(order), [example]),
@@ -149,9 +149,9 @@ function contract(database: boolean) {
           responses: { 200: health("OK"), 503: health("Service Unavailable") },
         },
       },
-      ...(database ? { ...identityPaths, ...holidaySpec.paths } : {}),
+      ...identityPaths,
+      ...holidaySpec.paths,
     },
   };
 }
-export const spec = contract(false);
-export const databaseSpec = contract(true);
+export const databaseSpec = contract();

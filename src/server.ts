@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
 import { logger } from "./config/logger.js";
 import { pool, ready, transactions } from "./config/database.js";
-import { http, port, precision, production } from "./config/environment.js";
+import {
+  http,
+  port,
+  precision,
+  persistOrders,
+  production,
+  swaggerEnabled,
+} from "./config/environment.js";
 const file = fileURLToPath(new URL("../config/holidays.csv", import.meta.url));
 let server: ReturnType<typeof httpServer> | undefined;
 let stopping = false;
@@ -13,7 +20,7 @@ function shutdown() {
   stopping = true;
   setTimeout(() => process.exit(1), 15000).unref();
   const closePool = () => {
-    pool?.end().catch(() => {
+    pool.end().catch(() => {
       process.exitCode = 1;
     });
   };
@@ -39,12 +46,23 @@ try {
     logger,
     transactions,
     process.env.JWT_SIGNING_KEY ?? "",
+    persistOrders,
   );
-  const application = createApp({ logger, http, precision, ready, ...options });
+  const application = createApp({
+    logger,
+    http,
+    precision,
+    ready,
+    swaggerEnabled,
+    ...options,
+  });
   server = httpServer(application, http.REQUEST_TIMEOUT_MS);
   if (!stopping)
     server.listen(port, production ? "0.0.0.0" : "127.0.0.1", () =>
-      logger.info("Listening", { port, storage: pool ? "postgres" : "memory" }),
+      logger.info("Listening", {
+        port,
+        storage: persistOrders ? "postgres" : "memory",
+      }),
     );
 } catch (error) {
   logger.error("Startup failed", {

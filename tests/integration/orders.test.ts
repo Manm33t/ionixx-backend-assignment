@@ -9,6 +9,11 @@ function setup(store = new MemoryOrders()) {
   const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
   const app = createApp({
     logger,
+    authenticate: () => ({
+      id: "test",
+      role: "partner",
+      permissions: ["orders:read", "orders:create"],
+    }),
     clock,
     closed: new Set(["2026-12-28"]),
     store,
@@ -32,7 +37,10 @@ describe("orders", () => {
       { price: "100.00", quantity: "0.600" },
       { price: "80.00", quantity: "0.500" },
     ]);
-    store.list("u1", 1, 0)[0].lines[0].symbol = "mutated";
+    store.list("u1", 1, 0, {
+      role: "partner",
+      partnerId: "test",
+    })[0].lines[0].symbol = "mutated";
     expect((await get()).body).toEqual([body]);
     expect(logger.info).toHaveBeenCalledWith(
       "request",
@@ -97,7 +105,13 @@ describe("orders", () => {
   });
 });
 it("rejects invalid precision at startup", () => {
-  expect(() => createApp({ logger: console, precision: -1 })).toThrow();
+  expect(() =>
+    createApp({
+      logger: console,
+      authenticate: () => undefined,
+      precision: -1,
+    }),
+  ).toThrow();
 });
 describe("HTTP validation", () => {
   it("distinguishes missing routes and unsupported methods", async () => {

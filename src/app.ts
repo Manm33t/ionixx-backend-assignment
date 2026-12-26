@@ -15,7 +15,7 @@ import express from "express";
 import swagger from "swagger-ui-express";
 import { z } from "zod";
 import { schedule } from "./domain/calendar.js";
-import { spec, databaseSpec } from "./docs/openapi.js";
+import { databaseSpec } from "./docs/openapi.js";
 import type { Logger } from "./config/logger.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { errorHandler, notFound } from "./middleware/error-handler.js";
@@ -34,6 +34,7 @@ export function createApp({
   store = new MemoryOrders(),
   execute = (now: Date) => schedule(now, closed),
   authenticate,
+  swaggerEnabled = false,
   identity,
   holidayApi,
   ready = async () => {},
@@ -47,9 +48,12 @@ export function createApp({
   execute?: (now: Date) => string | Promise<string>;
   holidayApi?: HolidayApi;
   identity?: IdentityService;
-  authenticate?: Authenticate;
+  authenticate: Authenticate;
+  swaggerEnabled?: boolean;
   ready?: () => Promise<void>;
 }) {
+  if (typeof authenticate !== "function")
+    throw Error("Authentication is required");
   z.number().int().min(0).max(12).parse(precision);
 
   const service = new OrderService({
@@ -74,16 +78,16 @@ export function createApp({
   app.use("/health", healthRoutes(ready));
   app.get(
     "/openapi.json",
-    ...(authenticate ? [requireUser(authenticate, "orders:read")] : []),
+    requireUser(authenticate, "orders:read"),
     (_req, res) => {
-      res.json(authenticate ? databaseSpec : spec);
+      res.json(databaseSpec);
     },
   );
-  if (!authenticate)
+  if (swaggerEnabled)
     app.use(
       "/docs",
       swagger.serve,
-      swagger.setup(spec, { swaggerOptions: { validatorUrl: null } }),
+      swagger.setup(databaseSpec, { swaggerOptions: { validatorUrl: null } }),
     );
 
   if (identity) app.use("/api/v1", identityRoutes(identity));

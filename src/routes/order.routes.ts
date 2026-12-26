@@ -7,14 +7,10 @@ import {
   type Authenticate,
 } from "../middleware/authentication.js";
 export const ordersPath = "/api/v1/orders";
-export function orderRoutes(
-  service: OrderService,
-  authenticate?: Authenticate,
-) {
+export function orderRoutes(service: OrderService, authenticate: Authenticate) {
   const router = Router();
   const controller = new OrderController(service);
-  if (authenticate)
-    router.use(requireUser(authenticate, "orders:read", "orders:create"));
+  router.use(requireUser(authenticate, "orders:read", "orders:create"));
   router.post(
     "/",
     requireJson,

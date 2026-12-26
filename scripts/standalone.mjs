@@ -9,9 +9,11 @@ export async function standalone(precision, run) {
   await once(probe, "listening");
   const { port } = probe.address();
   await new Promise((resolve) => probe.close(resolve));
-  const child = spawn(process.execPath, ["dist/server.js"], {
+  const token = crypto.randomUUID();
+  const child = spawn(process.execPath, ["scripts/test-server.mjs"], {
     stdio: ["ignore", "pipe", "inherit"],
     env: {
+      TEST_TOKEN: token,
       PATH: process.env.PATH,
       PORT: String(port),
       QUANTITY_PRECISION: String(precision),
@@ -32,7 +34,9 @@ export async function standalone(precision, run) {
       child.once("exit", () => reject(Error("Server stopped before startup")));
     });
     await started;
-    await run("http://127.0.0.1:" + port + "/api/v1/orders", logs);
+    await run("http://127.0.0.1:" + port + "/api/v1/orders", logs, {
+      Authorization: "Bearer " + token,
+    });
   } finally {
     child.kill("SIGTERM");
     const [code] = await exit;
@@ -43,8 +47,9 @@ export async function standalone(precision, run) {
 
 export async function verifyRestart() {
   for (const precision of [3, 7]) {
-    await standalone(precision, async (url, logs) => {
-      const history = async () => (await fetch(url + "?userId=u1")).json();
+    await standalone(precision, async (url, logs, auth) => {
+      const history = async () =>
+        (await fetch(url + "?userId=u1", { headers: auth })).json();
       assert.deepEqual(await history(), []);
       for (const side of ["BUY", "SELL"]) {
         const input = {
@@ -59,6 +64,7 @@ export async function verifyRestart() {
         const response = await fetch(url, {
           method: "POST",
           headers: {
+            ...auth,
             "Content-Type": "application/json",
             "Idempotency-Key": side,
           },

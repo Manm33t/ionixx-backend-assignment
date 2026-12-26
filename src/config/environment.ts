@@ -18,10 +18,19 @@ export const production =
     .enum(["development", "test", "production"])
     .parse(process.env.NODE_ENV ?? "development") === "production";
 export const url = process.env.DATABASE_URL;
-if (production && !url) throw Error("Production requires DATABASE_URL");
+if (!url) throw Error("DATABASE_URL is required");
+export const persistOrders =
+  z
+    .enum(["true", "false"])
+    .default("false")
+    .parse(process.env.PERSIST_ORDERS) === "true";
+export const swaggerEnabled =
+  z
+    .enum(["true", "false"])
+    .default("false")
+    .parse(process.env.ENABLE_SWAGGER) === "true";
 if (
-  url !== undefined &&
-  (!URL.canParse(url) ||
-    !["postgres:", "postgresql:"].includes(new URL(url).protocol))
+  !URL.canParse(url) ||
+  !["postgres:", "postgresql:"].includes(new URL(url).protocol)
 )
   throw Error("Invalid DATABASE_URL");

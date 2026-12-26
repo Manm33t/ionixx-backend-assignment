@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cpus } from "node:os";
 console.log(process.version, process.platform, process.arch, cpus()[0].model);
 for (const size of [2, 50, 500]) {
-  await standalone(3, async (url) => {
+  await standalone(3, async (url, _logs, auth) => {
     const body = JSON.stringify({
       userId: "bench",
       side: "BUY",
@@ -18,6 +18,7 @@ for (const size of [2, 50, 500]) {
       const response = await fetch(url, {
         method: "POST",
         headers: {
+          ...auth,
           "Content-Type": "application/json",
           "Accept-Encoding": "identity",
         },
