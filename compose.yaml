@@ -2,13 +2,14 @@ services:
   db:
     image: postgres:18-bookworm
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
     environment:
       POSTGRES_DB: portfolio
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       APP_PASSWORD: ${APP_PASSWORD:?Use a URL-safe APP_PASSWORD}
     volumes:
       - data:/var/lib/postgresql
+      - ./config:/calendar:ro
       - ./db:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d portfolio"]
@@ -38,7 +39,7 @@ services:
     volumes:
       - ./config:/app/config
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${API_HOST_PORT:-3000}:3000"
     restart: unless-stopped
 volumes:
   data:

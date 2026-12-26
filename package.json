@@ -7,6 +7,8 @@
     "node": ">=22.14"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "token": "node scripts/token.mjs",
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
