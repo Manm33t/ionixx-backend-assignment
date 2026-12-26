@@ -1,13 +1,16 @@
-# Local HTTP benchmark
+# Authenticated HTTP benchmark
 
-Run `npm run benchmark` after `npm ci`. The script builds TypeScript, starts a fresh standalone API on an ephemeral loopback port for each case, checks every result and terminates each server. It uses no real customer records or database credentials.
+Run `npm run benchmark` with Docker Compose and Node.js 24. The script copies the application and calendar into a temporary directory, generates credentials and starts a dedicated Compose project on dynamically allocated loopback ports. It tests the default in-memory order store, recreates the API with PostgreSQL persistence, then removes the benchmark resources. It never sends orders to the development API.
 
-| Symbols | Requests | Median | p95 | Requests/s |
-|---:|---:|---:|---:|---:|
-| 2 | 200 | 0.55 ms | 1.07 ms | 6,496 |
-| 50 | 200 | 0.76 ms | 1.31 ms | 4,715 |
-| 500 | 200 | 3.24 ms | 4.60 ms | 1,201 |
+| Order store | Symbols | Requests | Median | p95 | Requests/s |
+|---|---:|---:|---:|---:|---:|
+| Memory | 2 | 200 | 2.00 ms | 3.40 ms | 1,773 |
+| Memory | 50 | 200 | 2.48 ms | 9.29 ms | 1,066 |
+| Memory | 500 | 200 | 4.77 ms | 8.60 ms | 779 |
+| PostgreSQL | 2 | 200 | 2.23 ms | 3.74 ms | 1,584 |
+| PostgreSQL | 50 | 200 | 2.63 ms | 3.39 ms | 1,468 |
+| PostgreSQL | 500 | 200 | 7.85 ms | 13.06 ms | 472 |
 
-One local run on Apple M5, macOS arm64, Node.js 26.9.0. Each case uses 20 warm-up requests, then four concurrent clients each sending 50 sequential BUY requests. Equal weights divide 50,000 USD at the default stock price. Every request creates a new order. The script raises the in-process rate limit for this measurement and asks for uncompressed responses. Timing includes the loopback request, JSON response parsing and local scheduling overhead. Throughput uses elapsed wall time. Percentiles use nearest ranks.
+One run on Apple M5, macOS arm64, Node.js 24.24.0 client, Node.js 24 and PostgreSQL 18 in Docker. Each case warms up with 20 requests, then four clients each send 50 sequential BUY orders. Equal weights divide USD 50,000 at the default stock price. Every request creates a new order. The benchmark raises its own API rate limit and requests uncompressed JSON.
 
-These figures describe a short local run. They do not measure PostgreSQL, authentication, TLS, network latency or sustained production capacity. The server separately emits a Winston JSON event containing durationMs on response completion at the default log level. Compare repeated runs under the same conditions before drawing conclusions.
+Timing includes HTTP on loopback, bearer verification, PostgreSQL identity and holiday lookups, allocation, storage, and client JSON parsing. It excludes token acquisition, startup and TLS. Throughput uses elapsed wall time. Percentiles use nearest ranks. Winston also logs server-side durationMs per response. Short local runs vary with scheduling and caching. Repeat under representative load before estimating production capacity.
