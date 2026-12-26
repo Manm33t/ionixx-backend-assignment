@@ -52,3 +52,14 @@ jobs:
         run: docker build --tag portfolio-api:ci .
       - name: Check compiled entry point and runtime dependencies
         run: docker run --rm --network none portfolio-api:ci node --input-type=module -e "import './dist/app.js'; import './dist/dependencies.js'; import { access } from 'node:fs/promises'; await access('dist/server.js');"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify first-run setup and a seeded holiday on an empty database
+        run: |
+          echo '2031-01-01,Test closure' >> config/holidays.csv
+          npm run setup
+          node scripts/check-setup.mjs 2031-01-01
+      - name: Remove the disposable Compose stack
+        if: always()
+        run: if test -f .env; then docker compose down --volumes; fi

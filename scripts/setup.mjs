@@ -18,6 +18,10 @@ function create(file, values) {
 
 if (!existsSync(".env"))
   create(".env", {
+    // Match the checkout owner for the writable CSV bind mount on Linux.
+    ...(process.platform === "linux" && process.getuid() !== 0
+      ? { API_USER: process.getuid() + ":" + process.getgid() }
+      : {}),
     POSTGRES_PASSWORD: secret(),
     APP_PASSWORD: secret(),
     JWT_SIGNING_KEY: secret(),

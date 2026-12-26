@@ -78,7 +78,7 @@ function contract() {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Portfolio API — PostgreSQL",
+      title: "Portfolio order splitter",
       version: "1.0.0",
       description:
         "Partner client credentials and administrator sessions. Use bearer JWTs for protected operations.",
