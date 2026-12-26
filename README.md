@@ -2,21 +2,29 @@
 
 Turn a USD amount and a weighted stock portfolio into BUY or SELL instructions. Each result includes dollar targets, fractional shares, the remaining balance and a UTC execution time. The API records instructions without placing trades.
 
-## Run the assessment
+## Quick start
 
-Install Node.js 24 with npm and start Docker with Compose v2 or later. In a fresh checkout, run
+Install Git and Node.js 24 with npm, then start Docker with Compose v2 or later.
 
-```sh
+```bash
+git clone https://github.com/Manm33t/ionixx-backend-assignment.git
+cd ionixx-backend-assignment
 npm run setup
 ```
 
-The first run builds the API, starts PostgreSQL, initializes the holiday calendar, creates a local administrator and partner, and verifies authenticated order history. Docker installs the application dependencies. Setup stores generated secrets in Git-ignored `.env`, `.env.admin` and `.env.partner` files. Rerunning setup reuses these files. Keep them private.
+Once setup finishes, generate a partner access token in a private terminal.
+
+```bash
+npm run --silent token
+```
+
+Open [Swagger UI](http://127.0.0.1:3000/docs/), choose **Authorize** and paste the token into **accessToken** without the `Bearer` prefix. The token expires after ten minutes.
+
+By default, orders are stored in memory and cleared when the API restarts. PostgreSQL handles authentication and holiday management.
 
 ### Try an authenticated request
 
-1. Run `npm run --silent token` in a private terminal. The partner token lasts ten minutes.
-2. Open [Swagger UI](http://127.0.0.1:3000/docs/), choose **Authorize** and paste the raw JWT into **accessToken**.
-3. Submit the example under **POST /api/v1/orders**. Use the same userId in **GET /api/v1/orders** to retrieve the result. Anonymous order requests return 401.
+Submit the example under **POST /api/v1/orders**. Use the same `userId` in **GET /api/v1/orders** to retrieve the result. Anonymous order requests return 401.
 
 For shell examples, capture the token without printing it.
 
@@ -24,6 +32,10 @@ For shell examples, capture the token without printing it.
 PARTNER_TOKEN=$(npm run --silent token)
 BASE=http://127.0.0.1:3000/api/v1
 ```
+
+### Local setup details
+
+The first run builds the API, starts PostgreSQL, initializes the holiday calendar, creates a local administrator and partner, and verifies authenticated order history. Docker installs the application dependencies. Setup stores generated secrets in Git-ignored `.env`, `.env.admin` and `.env.partner` files. Rerunning setup reuses these files. Keep them private.
 
 The default host ports are 3000 for the API and 5433 for PostgreSQL. If either port is taken, set `API_HOST_PORT` or `DB_HOST_PORT` in `.env` and rerun setup. Adjust the example URLs accordingly. Use `docker compose down` to stop the stack and retain the database volume.
 
